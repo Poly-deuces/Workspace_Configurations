@@ -1,3 +1,6 @@
+let mapleader = " "
+nnoremap <Space> <Nop>
+
 call plug#begin('~/.vim/plugged')
 
 Plug 'git@github.com:tpope/vim-surround.git'
@@ -15,6 +18,7 @@ Plug 'git@github.com:preservim/nerdtree.git'
 Plug 'git@github.com:majutsushi/tagbar.git'
 
 Plug 'prabirshrestha/vim-lsp'
+Plug 'mattn/vim-lsp-settings'
 Plug 'prabirshrestha/asyncomplete.vim'
 Plug 'prabirshrestha/asyncomplete-lsp.vim'
 
@@ -73,7 +77,33 @@ let g:lsp_diagnostics_enabled = 1
 
 inoremap <expr> <cr> pumvisible() ? "\<c-y>" : "\<cr>"
 
-silent! source ~/.lsp.vim
+" ==============================
+" Key mappings
+" ==============================
 
-nnoremap <C-n> :NERDTreeToggle<CR>
-nnoremap <leader>f :NERDTreeFind<CR>
+" File navigation
+nnoremap <leader>f :Files<CR>
+nnoremap <leader>b :Buffers<CR>
+nnoremap <leader>r :History<CR>
+nnoremap <leader>e :NERDTreeToggle<CR>
+nnoremap <leader>o :NERDTreeFind<CR>
+nnoremap <leader>/ :Rg<CR>
+
+" Buffer management
+nnoremap <leader>w :w<CR>
+nnoremap <leader>q :q<CR>
+nnoremap <leader>d :bd<CR>
+nnoremap <leader><leader> <C-^>
+
+" Git
+nnoremap <leader>g :Git<CR>
+
+" Window navigation
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+
+" Window splitting
+nnoremap <leader>v :vsplit<CR>
+nnoremap <leader>s :split<CR>
