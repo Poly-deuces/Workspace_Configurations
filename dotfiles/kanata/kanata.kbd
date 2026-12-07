@@ -1,0 +1,22 @@
+(defcfg
+  process-unmapped-keys yes
+)
+
+(defsrc
+  caps ;
+)
+
+(deflayer base
+  @esc-ctrl ;
+)
+
+(defalias
+  esc-ctrl (tap-hold-press 0 200 esc lctl)
+)
+
+(defoverrides
+  (;)      (lsft ;)
+  (lsft ;) (;)
+  (rsft ;) (;)
+)
+
