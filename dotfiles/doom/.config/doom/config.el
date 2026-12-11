@@ -80,3 +80,14 @@
 ;;
 ;; You can also try 'gd' (or 'C-c c d') to jump to their definition and see how
 ;; they are implemented.
+
+;; Ghostel: direct terminal input
+(setq ghostel-initial-input-mode 'char)
+
+(after! ghostel
+  (add-hook 'ghostel-mode-hook
+            (lambda ()
+              (when (bound-and-true-p evil-ghostel-mode)
+                (evil-ghostel-mode -1))
+              (evil-local-mode -1))
+            t))
