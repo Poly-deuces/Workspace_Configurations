@@ -82,13 +82,13 @@
 ;; You can also try 'gd' (or 'C-c c d') to jump to their definition and see how
 ;; they are implemented.
 
-;; Ghostel: direct terminal input
-(setq ghostel-initial-input-mode 'char)
-
-(after! ghostel
-  (add-hook 'ghostel-mode-hook
-            (lambda ()
-              (when (bound-and-true-p evil-ghostel-mode)
-                (evil-ghostel-mode -1))
-              (evil-local-mode -1))
-            t))
+;; Ghostel: keep the default `semi-char' input mode.  `char' mode sends
+;; every key straight to the PTY and overrides Evil's keymaps, so
+;; evil-ghostel's PTY-backed operators (dd, cc, x, ...) never run.  Use
+;; `C-c M-d' for temporary char mode and `M-RET' to return.
+;;
+;; Doom's evil-collection integration defaults ESC routing to `evil' even
+;; in alt-screen TUIs; restore Ghostel's own `auto' policy so ESC reaches
+;; the terminal app there and Evil elsewhere.
+(after! evil-collection
+  (setq evil-collection-evil-ghostel-escape 'auto))
