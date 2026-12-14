@@ -50,6 +50,12 @@
 ;; change `org-directory'. It must be set before org loads!
 (setq org-directory "~/org/")
 
+;; Agenda files.  Directory entries are scanned non-recursively, so each
+;; subdirectory must be listed explicitly.
+(setq org-agenda-files
+      '("~/org/to_read/"
+        "~/org/todo/"))
+
 
 ;; Whenever you reconfigure a package, make sure to wrap your config in an
 ;; `with-eval-after-load' block, otherwise Doom's defaults may override your
