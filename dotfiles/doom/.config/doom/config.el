@@ -33,7 +33,7 @@
 ;; There are two ways to load a theme. Both assume the theme is installed and
 ;; available. You can either set `doom-theme' or manually load a theme with the
 ;; `load-theme' function. This is the default:
-(setq doom-theme 'doom-one)
+(setq doom-theme 'doom-nord-light)
 ;; Specify both a dark and light theme, like so and Doom will choose which one
 ;; to load based on your system light/dark setting:
 ;;
@@ -92,3 +92,162 @@
 ;; the terminal app there and Evil elsewhere.
 (after! evil-collection
   (setq evil-collection-evil-ghostel-escape 'auto))
+
+
+;; Ghostel: keep the full Doom mode line visible.
+;;
+;; Doom's :term ghostel module hides the mode line via
+;; `mode-line-invisible-mode', and its popup rule hides it again with
+;; `:modeline nil'.  Keep both the Evil state and Ghostel input-mode tag
+;; visible, including the otherwise unlabelled semi-char mode.
+
+(defun my/ghostel--semi-char-tag ()
+  "Return the mode-line tag for Ghostel's default semi-char input mode."
+  (propertize ":Semi-char"
+              'help-echo "Ghostel semi-char mode (default input mode)"
+              'mouse-face 'mode-line-highlight))
+
+(defun my/ghostel--refit-window-later (window buffer)
+  "Refit WINDOW's Ghostel terminal after its mode line is restored."
+  (when (and (window-live-p window)
+             (buffer-live-p buffer)
+             (eq (window-buffer window) buffer)
+             (fboundp 'ghostel-fit-window))
+    (with-selected-window window
+      (ghostel-fit-window window))))
+
+(defun my/ghostel--show-mode-line-h ()
+  "Show the full Doom mode line in the current Ghostel buffer."
+  (when (derived-mode-p 'ghostel-mode)
+    (when (bound-and-true-p mode-line-invisible-mode)
+      (mode-line-invisible-mode -1))
+    ;; Remove a stale local re-enable hook even if the mode variable is nil.
+    (remove-hook 'after-change-major-mode-hook
+                 #'mode-line-invisible-mode t)
+    (unless mode-line-format
+      (setq-local mode-line-format (default-value 'mode-line-format)))
+    (dolist (win (get-buffer-window-list (current-buffer) nil t))
+      (when (eq (window-parameter win 'mode-line-format) 'none)
+        (set-window-parameter win 'mode-line-format nil))
+      ;; The mode line consumes one row; refit the PTY after redisplay so
+      ;; tmux/OpenCode see the correct terminal height.
+      (run-at-time 0 nil #'my/ghostel--refit-window-later
+                   win (current-buffer)))
+    (when (fboundp 'ghostel--mode-line-refresh)
+      (ghostel--mode-line-refresh))
+    (force-mode-line-update t)))
+
+(defun my/ghostel--mode-line-refresh-a (orig)
+  "Add the missing semi-char tag before Ghostel composes its mode line."
+  (when (and (derived-mode-p 'ghostel-mode)
+             (eq (bound-and-true-p ghostel--input-mode) 'semi-char))
+    (setq ghostel--mode-line-tag (my/ghostel--semi-char-tag)))
+  (funcall orig))
+
+(defun my/ghostel--keep-mode-line-a (orig &optional arg)
+  "Prevent `mode-line-invisible-mode' from hiding Ghostel's mode line."
+  (if (not (derived-mode-p 'ghostel-mode))
+      (funcall orig arg)
+    (cond
+     ((or (null arg)
+          (eq arg 'toggle)
+          (and (numberp arg) (> arg 0)))
+      (when mode-line-invisible-mode
+        (funcall orig -1))
+      nil)
+     (t
+      (funcall orig arg)))))
+
+;; Doom adds this hook in :term ghostel; remove it for new Ghostel buffers.
+(remove-hook 'ghostel-mode-hook #'mode-line-invisible-mode)
+(add-hook 'ghostel-mode-hook #'my/ghostel--show-mode-line-h 100)
+
+;; Re-assert visibility if another hook/package tries to enable the hiding mode.
+(unless (advice-member-p #'my/ghostel--keep-mode-line-a
+                         'mode-line-invisible-mode)
+  (advice-add 'mode-line-invisible-mode :around
+              #'my/ghostel--keep-mode-line-a))
+
+;; Doom's popup rule hides the mode line in `*doom:ghostel-popup*' windows.
+;; A more specific rule is prepended, so it wins over Doom's rule.
+(set-popup-rule! "^\\*doom:ghostel-popup"
+  :vslot -5 :size 0.35 :select t :modeline t :quit nil :ttl nil)
+
+(after! ghostel
+  (unless (advice-member-p #'my/ghostel--mode-line-refresh-a
+                           'ghostel--mode-line-refresh)
+    (advice-add 'ghostel--mode-line-refresh :around
+                #'my/ghostel--mode-line-refresh-a))
+
+  ;; Repair buffers/windows that already exist when config is reloaded.
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (when (derived-mode-p 'ghostel-mode)
+        (my/ghostel--show-mode-line-h)))))
+
+
+;;; MinerU: convert documents to Markdown or Org
+
+(defun my/mineru-convert ()
+  "Convert a document to Markdown or Org."
+  (interactive)
+  (let* ((input (expand-file-name
+                 (read-file-name "Source file: " nil
+                                 (buffer-file-name) t)))
+         (format (completing-read
+                  "Output format: " '("md" "org") nil t nil nil "md"))
+         (source-dir (file-name-directory input))
+         (dir (expand-file-name
+               (read-directory-name "Output directory: "
+                                    source-dir source-dir)))
+         (base (file-name-base input))
+         (md (expand-file-name (concat base ".md") dir))
+         (org (expand-file-name (concat base ".org") dir))
+         (output (if (equal format "org") org md))
+         (mineru (executable-find "mineru-kit"))
+         (pandoc (and (equal format "org")
+                      (executable-find "pandoc"))))
+    (unless (file-regular-p input)
+      (user-error "Please select a file"))
+    (unless mineru
+      (user-error "Cannot find mineru-kit"))
+    (when (and (equal format "org") (not pandoc))
+      (user-error "Cannot find pandoc"))
+    (when (or (file-exists-p md)
+              (file-exists-p output))
+      (user-error "Output file already exists"))
+    (make-directory dir t)
+    (let ((command
+           (concat
+            (format "%s parse %s -o %s"
+                    (shell-quote-argument mineru)
+                    (shell-quote-argument input)
+                    (shell-quote-argument md))
+            (when (equal format "org")
+              (format " && %s %s -f markdown -t org -o %s"
+                      (shell-quote-argument pandoc)
+                      (shell-quote-argument md)
+                      (shell-quote-argument org))))))
+      (make-process
+       :name "mineru-convert"
+       :buffer (generate-new-buffer "*MinerU*")
+       :command (list shell-file-name shell-command-switch command)
+       :sentinel
+       (apply-partially #'my/mineru-finish output)))))
+
+(defun my/mineru-finish (output process _event)
+  (when (memq (process-status process) '(exit signal))
+    (if (and (zerop (process-exit-status process))
+             (file-exists-p output))
+        (progn
+          (find-file output)
+          (when (buffer-live-p (process-buffer process))
+            (kill-buffer (process-buffer process)))
+          (message "Conversion completed: %s" output))
+      (display-buffer (process-buffer process))
+      (message "MinerU conversion failed"))))
+
+(map! :leader
+      :prefix ("y" . "document")
+      :desc "Convert document"
+      "c" #'my/mineru-convert)
