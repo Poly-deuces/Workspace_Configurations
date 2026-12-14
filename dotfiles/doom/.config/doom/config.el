@@ -251,3 +251,14 @@
       :prefix ("y" . "document")
       :desc "Convert document"
       "c" #'my/mineru-convert)
+
+
+;;; EWW: open in a right-side popup
+
+(after! eww
+  (set-popup-rule! "^\\*eww"
+    :side 'right
+    :size 0.5
+    :select t
+    :quit nil
+    :ttl nil))
