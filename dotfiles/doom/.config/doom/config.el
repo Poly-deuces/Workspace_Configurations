@@ -54,7 +54,8 @@
 ;; subdirectory must be listed explicitly.
 (setq org-agenda-files
       '("~/org/to_read/"
-        "~/org/todo/"))
+        "~/org/todo/trivial/"
+        "~/org/todo/default/"))
 
 
 ;; Whenever you reconfigure a package, make sure to wrap your config in an
@@ -180,6 +181,8 @@
   :vslot -5 :size 0.35 :select t :modeline t :quit nil :ttl nil)
 
 (after! ghostel
+  (setq ghostel-shell (executable-find "zsh"))
+
   (unless (advice-member-p #'my/ghostel--mode-line-refresh-a
                            'ghostel--mode-line-refresh)
     (advice-add 'ghostel--mode-line-refresh :around
