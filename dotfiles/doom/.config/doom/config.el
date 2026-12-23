@@ -290,3 +290,43 @@
 (after! markdown-mode
   (map! :map markdown-mode-map
         "C-c C-c m" #'etaf-md-preview))
+
+
+;;; LLM: gptel via Volcengine Ark (OpenAI-compatible API)
+
+(defun my/gptel--ark-api-key ()
+  "Return the Volcengine Ark API key.
+Uses ARK_API_KEY when set, otherwise reuses the key already configured for
+OpenCode's `volcengine-agent-plan' provider so secrets are not duplicated in
+this repository."
+  (or (getenv "ARK_API_KEY")
+      (condition-case nil
+          (let* ((file (expand-file-name "~/.config/opencode/opencode.jsonc"))
+                 (json (json-parse-string
+                        (with-temp-buffer
+                          (insert-file-contents file)
+                          (buffer-string))
+                        :object-type 'hash-table))
+                 (settings (gethash "settings"
+                                    (gethash "volcengine-agent-plan"
+                                             (gethash "providers" json)))))
+            (and (hash-table-p settings)
+                 (gethash "apiKey" settings)))
+        (error nil))))
+
+(after! gptel
+  (setq gptel-model 'deepseek-v4.1-flash-1214
+        gptel-backend
+        (gptel-make-openai "Volcengine Ark"
+          :host "ark.cn-beijing.volces.com"
+          :endpoint "/api/plan/v3/chat/completions"
+          :stream t
+          :key #'my/gptel--ark-api-key
+          :models '(ark-code-latest
+                    deepseek-v4-flash
+                    deepseek-v4-pro
+                    deepseek-v4.1-flash-1214
+                    deepseek-v4.1-flash-economy
+                    doubao-seed-2.1-lite
+                    doubao-seed-2.1-pro
+                    kimi-k3.1-pro))))
