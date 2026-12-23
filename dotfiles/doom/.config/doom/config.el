@@ -271,3 +271,22 @@
     :select t
     :quit nil
     :ttl nil))
+
+
+;;; ETAF Markdown Preview (etaf-md)
+
+(let ((etaf-root (expand-file-name "~/.local/share/emacs-taf/etaf"))
+      (etaf-md-root (expand-file-name "~/.local/share/emacs-taf/etaf-md")))
+  (when (and (file-directory-p etaf-root)
+             (file-directory-p etaf-md-root))
+    (dolist (pkg '("ecss" "ebox" "etaf" "etaf-media" "etaf-ui" "etaf-doc"))
+      (add-to-list 'load-path
+                   (expand-file-name pkg (expand-file-name "packages" etaf-root))))
+    (add-to-list 'load-path etaf-md-root)
+    (autoload 'etaf-md-open "etaf-md" nil t)
+    (autoload 'etaf-md-preview "etaf-md" nil t)
+    (autoload 'etaf-md-doctor "etaf-md" nil t)))
+
+(after! markdown-mode
+  (map! :map markdown-mode-map
+        "C-c C-c m" #'etaf-md-preview))
