@@ -42,5 +42,13 @@ if command -v zoxide >/dev/null 2>&1; then
     eval "$(zoxide init zsh)"
 fi
 
+# Conda initialization
+if (( $+commands[conda] )); then
+    if __conda_setup="$(conda shell.zsh hook)"; then
+        eval "$__conda_setup"
+    fi
+    unset __conda_setup
+fi
+
 zinit light zsh-users/zsh-autosuggestions
 zinit light zsh-users/zsh-syntax-highlighting
