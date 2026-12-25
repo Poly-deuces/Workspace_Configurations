@@ -393,3 +393,10 @@ this repository."
                     kimi-k3.1-pro)))
   (remove-hook 'gptel-post-response-functions #'my/gptel--response-metadata)
   (advice-add 'gptel--handle-post-insert :after #'my/gptel--response-metadata))
+
+
+;;; gptel-agent: agent mode for gptel (autonomous tool use, sub-agents)
+(use-package! gptel-agent
+  :after gptel
+  :config
+  (gptel-agent-update))
