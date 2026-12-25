@@ -400,3 +400,26 @@ this repository."
   :after gptel
   :config
   (gptel-agent-update))
+
+
+;;; RSS: elfeed via FreshRSS (Fever API, reached through an SSH tunnel)
+
+(use-package! elfeed-protocol
+  :after elfeed
+  :init
+  (setq elfeed-feeds
+        '(("fever+http://Schwa@localhost:8080"
+           :api-url "http://localhost:8080/api/fever.php"
+           :use-authinfo t))
+        ;; FreshRSS works best with unread-only incremental fetches.
+        elfeed-protocol-fever-update-unread-only t)
+  :config
+  (setq elfeed-protocol-enabled-protocols '(fever))
+  (elfeed-protocol-enable))
+
+;; Emacs 32 can repeatedly retry partial cursor rows in try_scrolling.
+(defun my/elfeed-recenter-on-scroll ()
+  "Recenter when point leaves the Elfeed article window."
+  (setq-local scroll-conservatively 0))
+
+(add-hook 'elfeed-show-mode-hook #'my/elfeed-recenter-on-scroll)
