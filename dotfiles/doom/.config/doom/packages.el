@@ -57,3 +57,6 @@
 ;; (unpin! pinned-package another-pinned-package)
 ;; ...Or *all* packages (NOT RECOMMENDED; will likely break things)
 ;; (unpin! t)
+
+;; Trial of Org 10's asynchronous LaTeX previews.
+(package! org :pin "abafabc2446cd49c040a2a9bd3dbffdbce177b51")

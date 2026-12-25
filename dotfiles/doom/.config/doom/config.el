@@ -469,3 +469,24 @@ this repository."
   (setq-local scroll-conservatively 0))
 
 (add-hook 'elfeed-show-mode-hook #'my/elfeed-recenter-on-scroll)
+
+;; Org 10: edit TeX in place and update its preview while typing.
+(when (locate-library "org-latex-preview")
+  ;; This TeX Live install does not include mylatexformat.
+  (setq org-latex-preview-process-precompile nil
+        org-latex-preview-mode-display-live t)
+  (add-hook 'org-mode-hook #'org-latex-preview-mode)
+  ;; Org 10 runs org-load-hook before its core libraries finish loading.
+  (defvar doom-org10-init-hook nil)
+  (dolist (function (copy-sequence org-load-hook))
+    (when (and (symbolp function)
+               (string-prefix-p "+org-init-" (symbol-name function)))
+      (remove-hook 'org-load-hook function)
+      (add-hook 'doom-org10-init-hook function t)))
+  (with-eval-after-load 'org
+    (run-hooks 'doom-org10-init-hook))
+  (with-eval-after-load 'org-latex-preview
+    ;; Doom's action on Org headings still calls this Org 9.8 helper.
+    (unless (fboundp 'org--latex-preview-region)
+      (defun org--latex-preview-region (beg end)
+        (org-latex-preview--preview-region org-latex-preview-process-default beg end)))))
