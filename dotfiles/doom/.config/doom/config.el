@@ -314,6 +314,65 @@ this repository."
                  (gethash "apiKey" settings)))
         (error nil))))
 
+(defun my/gptel--format-token-count (n)
+  "Format token count N with comma thousands separators."
+  (let ((digits (number-to-string (truncate (or n 0))))
+        (grouped ""))
+    (while (> (length digits) 3)
+      (setq grouped (concat "," (substring digits -3) grouped)
+            digits (substring digits 0 -3)))
+    (concat digits grouped)))
+
+(defun my/gptel--token-total (tokens)
+  "Return total token count from TOKENS plist (:input :cached :output)."
+  (+ (or (plist-get tokens :input) 0)
+     (or (plist-get tokens :cached) 0)
+     (or (plist-get tokens :output) 0)))
+
+(defun my/gptel--response-metadata (fsm)
+  "Show metadata after the response associated with FSM."
+  (let* ((info (gptel-fsm-info fsm))
+         (beg (plist-get info :position))
+         (end (plist-get info :tracking-marker))
+         (buffer (marker-buffer beg)))
+    (when (and buffer end (eq buffer (marker-buffer end)) (< beg end))
+      (with-current-buffer buffer
+        (let* ((model (gptel--model-name (plist-get info :model)))
+               (tokens (or (plist-get info :tokens-full) (plist-get info :tokens)))
+               (count (when tokens
+                        (my/gptel--format-token-count (my/gptel--token-total tokens)))))
+          (save-excursion
+            (save-restriction
+              (widen)
+              (goto-char end)
+              (if gptel-mode
+                  (let* ((provider (gptel-backend-name (plist-get info :backend)))
+                         (effort (plist-get (plist-get info :data) :reasoning_effort))
+                         (session-tokens (or (nth 1 gptel--token-usage) tokens))
+                         (session-count
+                          (when session-tokens
+                            (my/gptel--format-token-count
+                             (my/gptel--token-total session-tokens))))
+                         (line (format "%s · %s · %s · %s · %s"
+                                       model provider
+                                       (if (member effort '(nil "")) "default" effort)
+                                       (or count "—") (or session-count "—"))))
+                    (insert (propertize
+                             (concat (unless (bolp) "\n") line)
+                             'gptel 'ignore
+                             'face 'shadow
+                             'front-sticky '(gptel)
+                             'rear-nonsticky t))
+                    (insert "\n"))
+                (let ((overlay (make-overlay beg end buffer t))
+                      (usage (if count (concat count " tokens") "tokens unavailable")))
+                  (overlay-put overlay 'evaporate t)
+                  (overlay-put overlay 'after-string
+                               (propertize
+                                (concat (unless (bolp) "\n") model " · " usage
+                                        (unless (eolp) "\n"))
+                                'face 'shadow)))))))))))
+
 (after! gptel
   (setq gptel-model 'deepseek-v4.1-flash-1214
         gptel-backend
@@ -322,6 +381,8 @@ this repository."
           :endpoint "/api/plan/v3/chat/completions"
           :stream t
           :key #'my/gptel--ark-api-key
+          ;; Per-model parameters can be set like:
+          ;; (deepseek-v4.1-flash-1214 :request-params (:reasoning_effort "high"))
           :models '(ark-code-latest
                     deepseek-v4-flash
                     deepseek-v4-pro
@@ -329,4 +390,6 @@ this repository."
                     deepseek-v4.1-flash-economy
                     doubao-seed-2.1-lite
                     doubao-seed-2.1-pro
-                    kimi-k3.1-pro))))
+                    kimi-k3.1-pro)))
+  (remove-hook 'gptel-post-response-functions #'my/gptel--response-metadata)
+  (advice-add 'gptel--handle-post-insert :after #'my/gptel--response-metadata))
