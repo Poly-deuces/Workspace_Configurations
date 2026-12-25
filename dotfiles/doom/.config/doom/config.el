@@ -417,6 +417,52 @@ this repository."
   (setq elfeed-protocol-enabled-protocols '(fever))
   (elfeed-protocol-enable))
 
+(after! elfeed-search
+  (require 'dom)
+
+  (defun my/elfeed-apply-rss-brief (entry body)
+    "Import the server's RSS Brief header from BODY into ENTRY."
+    (let ((case-fold-search nil))
+      (when (and (stringp body)
+                 (libxml-available-p)
+                 (string-prefix-p "<p class=\"rss-brief\" data-tags=\"" body)
+                 (string-match "</p>" body))
+        (let* ((header (substring body 0 (match-end 0)))
+               (paragraph (with-temp-buffer
+                            (insert header)
+                            (dom-by-tag (libxml-parse-html-region (point-min) (point-max)) 'p)))
+               (tags (split-string (or (dom-attr (car paragraph) 'data-tags) "") "," t))
+               (excerpt (car (dom-by-tag (car paragraph) 'span))))
+          (dolist (tag tags)
+            (when (member tag '("llm-go" "llm-linux" "llm-containers" "llm-network"
+                                "llm-monitoring" "llm-ai" "llm-dev" "llm-rss"
+                                "llm-release" "llm-personal"))
+              (cl-pushnew (intern tag) (elfeed-entry-tags entry))))
+          (when excerpt
+            (setf (elfeed-meta entry :rss-brief) (string-trim (dom-texts excerpt " "))))))))
+
+  (defun my/elfeed-parse-rss-brief (protocol _item entry)
+    "Import the server's RSS Brief header from a Fever article."
+    (when (eq protocol :fever)
+      (let ((content (elfeed-entry-content entry)))
+        (my/elfeed-apply-rss-brief
+         entry
+         (cond ((stringp content) content)
+               ((elfeed-ref-p content) (elfeed-deref content)))))))
+
+  (defun my/elfeed-print-rss-brief (entry)
+    "Print the article and its server-provided excerpt on the same row."
+    (let* ((brief (elfeed-meta entry :rss-brief))
+           (elfeed-search-title-max-width (if (string-empty-p (or brief ""))
+                                              elfeed-search-title-max-width
+                                            (min elfeed-search-title-max-width 38))))
+      (elfeed-search-print-entry--default entry)
+      (unless (string-empty-p (or brief ""))
+        (insert "  " (propertize brief 'face 'shadow 'help-echo brief)))))
+
+  (add-hook 'elfeed-new-entry-parse-hook #'my/elfeed-parse-rss-brief)
+  (setq elfeed-search-print-entry-function #'my/elfeed-print-rss-brief))
+
 ;; Emacs 32 can repeatedly retry partial cursor rows in try_scrolling.
 (defun my/elfeed-recenter-on-scroll ()
   "Recenter when point leaves the Elfeed article window."
